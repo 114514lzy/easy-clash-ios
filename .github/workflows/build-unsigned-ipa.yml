@@ -64,6 +64,10 @@ jobs:
           test -n "$APP"
           mkdir -p build/Payload
           cp -R "$APP" build/Payload/
+          # 只保留 packet-tunnel 扩展，share/controls 扩展的 Bundle ID
+          # 不在买的证书描述文件覆盖范围内，签名工具处理不好会启动即闪退。
+          find build/Payload -path "*PlugIns*" -name "*.appex" ! -name "ClashiOSExtension.appex" -exec rm -rf {} +
+          ls build/Payload/*.app/PlugIns/
           cd build && zip -qry EasyClash-unsigned.ipa Payload
           ls -lh EasyClash-unsigned.ipa
 
