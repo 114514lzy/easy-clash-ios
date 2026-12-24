@@ -349,13 +349,15 @@ func easyRealConnect(nodeLabel: String, url: String, mixedPort: Int32) async -> 
         )
     }
     let configuration = URLSessionConfiguration.ephemeral
+    // kCFNetworkProxiesHTTPS* constants are unavailable on iOS, so use the
+    // literal CFNetwork proxy dictionary keys.
     configuration.connectionProxyDictionary = [
-        kCFNetworkProxiesHTTPEnable as String: true,
-        kCFNetworkProxiesHTTPProxy as String: "127.0.0.1",
-        kCFNetworkProxiesHTTPPort as String: Int(mixedPort),
-        kCFNetworkProxiesHTTPSEnable as String: true,
-        kCFNetworkProxiesHTTPSProxy as String: "127.0.0.1",
-        kCFNetworkProxiesHTTPSPort as String: Int(mixedPort),
+        "HTTPEnable": true,
+        "HTTPProxy": "127.0.0.1",
+        "HTTPPort": Int(mixedPort),
+        "HTTPSEnable": true,
+        "HTTPSProxy": "127.0.0.1",
+        "HTTPSPort": Int(mixedPort),
     ]
     configuration.timeoutIntervalForRequest = 12
     configuration.timeoutIntervalForResource = 12
