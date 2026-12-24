@@ -1,0 +1,39 @@
+name: Release IPA
+
+on:
+  workflow_dispatch:
+    inputs:
+      run_id:
+        description: "Build run ID with IPA artifact"
+        required: true
+        default: "51545610467"
+
+permissions:
+  contents: write
+  actions: read
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: EasyClash-unsigned-ipa
+          run-id: ${{ inputs.run_id }}
+          github-token: ${{ github.token }}
+      - name: Strip symbols to shrink IPA
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq llvm
+          mkdir -p work && cd work && unzip -q ../EasyClash-unsigned.ipa
+          find Payload -type f -exec sh -c 'file "$1" | grep -q Mach-O && llvm-strip "$1" 2>/dev/null || true' _ {} \;
+          zip -qry -9 ../EasyClash-unsigned-stripped.ipa Payload
+          cd .. && ls -lh *.ipa
+      - name: Create release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "ipa-${{ inputs.run_id }}" EasyClash-unsigned-stripped.ipa \
+            --repo "$GITHUB_REPOSITORY" \
+            --title "Easy Clash unsigned IPA" \
+            --notes "Unsigned IPA. Sign with your own certificate before installing." \
+            || gh release upload "ipa-${{ inputs.run_id }}" EasyClash-unsigned-stripped.ipa --repo "$GITHUB_REPOSITORY" --clobber
