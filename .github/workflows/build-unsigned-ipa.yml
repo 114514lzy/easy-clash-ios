@@ -43,6 +43,10 @@ jobs:
           sed -i '' "s|CLASH_APP_GROUP: group.\$(CLASH_BUNDLE_BASE)|CLASH_APP_GROUP: ${{ inputs.app_group }}|" apple/ClashClient/project.yml
           grep -n "CLASH_APP_GROUP" apple/ClashClient/project.yml | head -1
           python3 scripts/configure.py --bundle-base "${{ inputs.bundle_base }}" --team "${{ inputs.team_id }}"
+          # 代码里 appGroup 写死为 group.<bundle>（configure.py 改写后），
+          # 必须同步改成描述文件名单内的组，否则签名后共享容器对不上。
+          sed -i '' "s|return \"group.${{ inputs.bundle_base }}\"|return \"${{ inputs.app_group }}\"|" apple/ClashClient/Shared/ClashAppIdentifiers.swift
+          grep -n "return \"${{ inputs.app_group }}\"" apple/ClashClient/Shared/ClashAppIdentifiers.swift
 
       - name: Build unsigned (device)
         run: |
