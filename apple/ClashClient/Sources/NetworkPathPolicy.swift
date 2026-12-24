@@ -1,0 +1,398 @@
+import Combine
+import Foundation
+import ClashClientUI
+import Network
+
+enum NetworkPathStatus: String, Codable, Equatable {
+    case unknown
+    case satisfied
+    case unsatisfied
+    case requiresConnection
+}
+
+enum NetworkPathInterfaceKind: String, Codable, Equatable {
+    case wifi
+    case cellular
+    case wiredEthernet
+    case loopback
+    case other
+    case unknown
+
+    var title: String {
+        switch self {
+        case .wifi: return "Wi-Fi"
+        case .cellular: return "Cellular"
+        case .wiredEthernet: return "Ethernet"
+        case .loopback: return "Loopback"
+        case .other: return "Other"
+        case .unknown: return "Unknown"
+        }
+    }
+}
+
+ 
+ 
+ 
+struct NetworkPathSnapshot: Codable, Equatable {
+    var status: NetworkPathStatus
+    var interface: NetworkPathInterfaceKind
+    var isExpensive: Bool
+    var isConstrained: Bool
+    var supportsIPv4: Bool
+    var supportsIPv6: Bool
+    var supportsDNS: Bool
+    var observedAt: Date
+
+    init(
+        status: NetworkPathStatus = .unknown,
+        interface: NetworkPathInterfaceKind = .unknown,
+        isExpensive: Bool = false,
+        isConstrained: Bool = false,
+        supportsIPv4: Bool = false,
+        supportsIPv6: Bool = false,
+        supportsDNS: Bool = false,
+        observedAt: Date = Date()
+    ) {
+        self.status = status
+        self.interface = interface
+        self.isExpensive = isExpensive
+        self.isConstrained = isConstrained
+        self.supportsIPv4 = supportsIPv4
+        self.supportsIPv6 = supportsIPv6
+        self.supportsDNS = supportsDNS
+        self.observedAt = observedAt
+    }
+
+    init(path: NWPath, observedAt: Date = Date()) {
+        switch path.status {
+        case .satisfied: status = .satisfied
+        case .unsatisfied: status = .unsatisfied
+        case .requiresConnection: status = .requiresConnection
+        @unknown default: status = .unknown
+        }
+        interface = Self.interfaceKind(for: path)
+        isExpensive = path.isExpensive
+        isConstrained = path.isConstrained
+        supportsIPv4 = path.supportsIPv4
+        supportsIPv6 = path.supportsIPv6
+        supportsDNS = path.supportsDNS
+        self.observedAt = observedAt
+    }
+
+     
+     
+     
+    func summaryKeys() -> [String] {
+        var parts = [interface.title]
+        if isConstrained { parts.append("Low Data") }
+        if isExpensive { parts.append("Metered") }
+        switch (supportsIPv4, supportsIPv6) {
+        case (true, true): parts.append("IPv4 + IPv6")
+        case (true, false): parts.append("IPv4-only")
+        case (false, true): parts.append("IPv6-only")
+        case (false, false): parts.append("No IP route")
+        }
+        parts.append(supportsDNS ? "DNS" : "No DNS")
+        return parts
+    }
+
+    func summary(locale: Locale) -> String {
+        summaryKeys()
+            .map { ClashCopy.string($0, locale: locale) }
+            .joined(separator: " · ")
+    }
+
+    private static func interfaceKind(for path: NWPath) -> NetworkPathInterfaceKind {
+        if path.usesInterfaceType(.wifi) { return .wifi }
+        if path.usesInterfaceType(.cellular) { return .cellular }
+        if path.usesInterfaceType(.wiredEthernet) { return .wiredEthernet }
+        if path.usesInterfaceType(.loopback) { return .loopback }
+        if path.usesInterfaceType(.other) { return .other }
+        return .unknown
+    }
+}
+
+struct NetworkPathPolicySettings: Equatable {
+    static let allowExpensiveUpdatesKey = "network.policy.allowExpensiveUpdates"
+    static let allowConstrainedUpdatesKey = "network.policy.allowConstrainedUpdates"
+
+    var allowExpensiveUpdates: Bool
+    var allowConstrainedUpdates: Bool
+
+    init(
+         
+         
+         
+         
+         
+         
+         
+         
+        allowExpensiveUpdates: Bool = true,
+        allowConstrainedUpdates: Bool = true
+    ) {
+        self.allowExpensiveUpdates = allowExpensiveUpdates
+        self.allowConstrainedUpdates = allowConstrainedUpdates
+    }
+
+     
+    private static func stored(
+        _ key: String,
+        in defaults: UserDefaults
+    ) -> Bool? {
+        defaults.object(forKey: key) == nil ? nil : defaults.bool(forKey: key)
+    }
+
+    static func load(
+        from defaults: UserDefaults = GlobalConfig.appGroupDefaults
+    ) -> NetworkPathPolicySettings {
+         
+         
+         
+         
+         
+         
+        NetworkPathPolicySettings(
+            allowExpensiveUpdates: stored(allowExpensiveUpdatesKey, in: defaults) ?? true,
+            allowConstrainedUpdates: stored(allowConstrainedUpdatesKey, in: defaults) ?? true
+        )
+    }
+
+    func save(in defaults: UserDefaults = GlobalConfig.appGroupDefaults) {
+        defaults.set(allowExpensiveUpdates, forKey: Self.allowExpensiveUpdatesKey)
+        defaults.set(allowConstrainedUpdates, forKey: Self.allowConstrainedUpdatesKey)
+    }
+}
+
+enum NetworkPathPolicyAction: Equatable {
+    case allow
+    case confirm
+    case deferOperation
+    case block
+}
+
+struct NetworkPathPolicyDecision: Equatable {
+    let action: NetworkPathPolicyAction
+    let title: String
+    let message: String
+
+    var id: String { "\(action)-\(title)-\(message)" }
+}
+
+extension NetworkPathPolicyDecision: Identifiable {}
+
+enum NetworkPathPolicy {
+    static func automaticRefresh(
+        snapshot: NetworkPathSnapshot,
+        settings: NetworkPathPolicySettings
+    ) -> NetworkPathPolicyDecision {
+        if let unavailable = unavailableDecision(snapshot, action: .deferOperation) {
+            return unavailable
+        }
+        if snapshot.isConstrained, !settings.allowConstrainedUpdates {
+            return NetworkPathPolicyDecision(
+                action: .deferOperation,
+                title: "Low Data Mode",
+                message: "Automatic updates wait until you turn off Low Data Mode."
+            )
+        }
+        if snapshot.isExpensive, !settings.allowExpensiveUpdates {
+            return NetworkPathPolicyDecision(
+                action: .deferOperation,
+                title: "Metered Network",
+                message: "Automatic updates wait until you’re on a network without data charges."
+            )
+        }
+        return NetworkPathPolicyDecision(
+            action: .allow,
+            title: "Updates Allowed",
+            message: snapshot.supportsIPv4
+                ? "Automatic updates can run now."
+                : "Automatic updates can run now."
+        )
+    }
+
+     
+     
+    static func fullTransfer(snapshot: NetworkPathSnapshot) -> NetworkPathPolicyDecision {
+        if let unavailable = unavailableDecision(snapshot, action: .block) {
+            return unavailable
+        }
+        if snapshot.isConstrained || snapshot.isExpensive {
+            let condition: String
+            switch (snapshot.isConstrained, snapshot.isExpensive) {
+            case (true, true): condition = "Low Data Mode is active on a metered network"
+            case (true, false): condition = "Low Data Mode is active"
+            case (false, true): condition = "the current network may charge for data"
+            case (false, false): condition = "the current network is restricted"
+            }
+            return NetworkPathPolicyDecision(
+                action: .confirm,
+                title: "Use This Network?",
+                message: "\(condition). A full test can open many connections and transfer significant data."
+            )
+        }
+        return NetworkPathPolicyDecision(
+            action: .allow,
+            title: "Network Available",
+            message: snapshot.supportsIPv4
+                ? "Your network is working."
+                : "Your network is working."
+        )
+    }
+
+    private static func unavailableDecision(
+        _ snapshot: NetworkPathSnapshot,
+        action: NetworkPathPolicyAction
+    ) -> NetworkPathPolicyDecision? {
+        guard snapshot.status == .satisfied else {
+            return NetworkPathPolicyDecision(
+                action: action,
+                title: "Network Unavailable",
+                message: snapshot.status == .unknown
+                    ? "You’re not on a network yet. Connect to one, then try again."
+                    : "You’re not on a network yet. Connect to one, then try again."
+            )
+        }
+        guard snapshot.supportsIPv4 || snapshot.supportsIPv6 else {
+            return NetworkPathPolicyDecision(
+                action: action,
+                title: "No IP Route",
+                message: "This network has no internet access. Switch to another one and try again."
+            )
+        }
+        guard snapshot.supportsDNS else {
+            return NetworkPathPolicyDecision(
+                action: action,
+                title: "DNS Unavailable",
+                message: "This network has no internet access. Switch to another one and try again."
+            )
+        }
+        return nil
+    }
+}
+
+ 
+ 
+final class NetworkPathObserver: ObservableObject {
+    static let shared = NetworkPathObserver()
+
+    @Published private(set) var snapshot: NetworkPathSnapshot
+
+    private let monitor: NWPathMonitor?
+    private let queue = DispatchQueue(label: "org.example.clash.path-policy", qos: .utility)
+
+    init(initialSnapshot: NetworkPathSnapshot? = nil, startMonitoring: Bool = true) {
+        if let initialSnapshot {
+            snapshot = initialSnapshot
+            monitor = nil
+            return
+        }
+
+
+        snapshot = NetworkPathSnapshot()
+        guard startMonitoring else {
+            monitor = nil
+            return
+        }
+        let monitor = NWPathMonitor()
+        self.monitor = monitor
+        monitor.pathUpdateHandler = { [weak self] path in
+            let value = NetworkPathSnapshot(path: path)
+            DispatchQueue.main.async { self?.snapshot = value }
+        }
+        monitor.start(queue: queue)
+    }
+
+    deinit {
+        monitor?.cancel()
+    }
+}
+
+ 
+ 
+enum NetworkPathProbe {
+    static func current(timeout: TimeInterval = 2) async -> NetworkPathSnapshot {
+        await withCheckedContinuation { continuation in
+            let monitor = NWPathMonitor()
+            let receiver = OneShotReceiver(continuation: continuation, monitor: monitor)
+            monitor.pathUpdateHandler = { path in
+                receiver.resolve(NetworkPathSnapshot(path: path))
+            }
+            monitor.start(queue: DispatchQueue.global(qos: .utility))
+            DispatchQueue.global(qos: .utility).asyncAfter(deadline: .now() + timeout) {
+                receiver.resolve(NetworkPathSnapshot())
+            }
+        }
+    }
+
+     
+     
+     
+     
+     
+    static func startInterface(timeout: TimeInterval = 1) async -> NetworkPathInterfaceKind {
+        await withCheckedContinuation { continuation in
+            let monitor = NWPathMonitor()
+            let receiver = OneShotReceiver(continuation: continuation, monitor: monitor)
+            monitor.pathUpdateHandler = { path in
+                receiver.resolve(physicalInterface(
+                    primary: NetworkPathSnapshot(path: path).interface,
+                    available: path.availableInterfaces.map(\.type)
+                ))
+            }
+            monitor.start(queue: DispatchQueue.global(qos: .utility))
+            DispatchQueue.global(qos: .utility).asyncAfter(deadline: .now() + timeout) {
+                receiver.resolve(NetworkPathInterfaceKind.unknown)
+            }
+        }
+    }
+
+     
+     
+     
+    static func physicalInterface(
+        primary: NetworkPathInterfaceKind,
+        available: [NWInterface.InterfaceType]
+    ) -> NetworkPathInterfaceKind {
+        switch primary {
+        case .wifi, .cellular, .wiredEthernet:
+            return primary
+        case .other, .loopback, .unknown:
+            for type in available {
+                switch type {
+                case .wifi: return .wifi
+                case .cellular: return .cellular
+                case .wiredEthernet: return .wiredEthernet
+                default: continue
+                }
+            }
+            return primary
+        }
+    }
+
+    private final class OneShotReceiver<Value>: @unchecked Sendable {
+        private let lock = NSLock()
+        private var continuation: CheckedContinuation<Value, Never>?
+        private let monitor: NWPathMonitor
+
+        init(
+            continuation: CheckedContinuation<Value, Never>,
+            monitor: NWPathMonitor
+        ) {
+            self.continuation = continuation
+            self.monitor = monitor
+        }
+
+        func resolve(_ snapshot: Value) {
+            lock.lock()
+            let continuation = self.continuation
+            self.continuation = nil
+            lock.unlock()
+            guard let continuation else { return }
+            monitor.pathUpdateHandler = nil
+            monitor.cancel()
+            continuation.resume(returning: snapshot)
+        }
+    }
+}

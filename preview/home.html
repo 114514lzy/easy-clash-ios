@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Easy Clash iOS 首页预览（静态预览，非真机）</title>
+<style>
+*{box-sizing:border-box;margin:0;font-family:-apple-system,"PingFang SC","Helvetica Neue",sans-serif}
+body{background:#000;color:#fff;padding:20px 16px 40px;max-width:430px;margin:0 auto}
+.note{color:#8e8e93;font-size:12px;text-align:center;margin-bottom:14px}
+.card{background:rgba(28,28,30,.92);border:1px solid rgba(255,255,255,.08);border-radius:22px;padding:18px;margin-bottom:16px;backdrop-filter:blur(20px)}
+h1{font-size:28px;margin:6px 0 16px}
+h2{font-size:20px;font-weight:600;margin-bottom:12px}
+.row{display:flex;align-items:center;gap:10px;padding:7px 0;font-size:16px}
+.row .sp{flex:1}
+.sub{color:#8e8e93;font-size:14px}
+.badge{font-size:12px;padding:3px 9px;border-radius:99px}
+.green{color:#30d158;background:rgba(48,209,88,.14)}
+.red{color:#ff453a;background:rgba(255,69,58,.14)}
+.orange{color:#ff9f0a;background:rgba(255,159,10,.14)}
+.grey{color:#aeaeb2;background:rgba(174,174,178,.16)}
+.switch{width:51px;height:31px;border-radius:99px;background:#30d158;position:relative;flex:none}
+.switch.off{background:#39393d}
+.switch::after{content:"";position:absolute;top:2px;right:2px;width:27px;height:27px;border-radius:50%;background:#fff}
+.switch.off::after{right:auto;left:2px}
+.seg{display:flex;background:#1c1c1e;border-radius:12px;padding:3px;margin-bottom:4px}
+.seg div{flex:1;text-align:center;padding:7px 0;font-size:14px;border-radius:9px;color:#aeaeb2}
+.seg .on{background:#636366;color:#fff;font-weight:600}
+hr{border:none;border-top:1px solid rgba(255,255,255,.09);margin:6px 0}
+.big{font-size:34px;font-weight:700}
+.speed{display:flex;gap:28px;margin-top:10px}
+.speed b{font-size:20px}.speed span{display:block;color:#8e8e93;font-size:12px;margin-top:2px}
+.deduct{color:#ff453a;font-size:13px;padding:2px 0}
+.unknown{color:#8e8e93;font-size:13px;padding-top:4px}
+.btn{color:#0a84ff;font-size:16px}
+</style></head><body>
+<div class="note">静态预览图 · 非真机截图 · 数值为演示</div>
+<h1>Clash</h1>
+
+<div class="card">
+  <div class="row"><span class="big">已连接</span><span class="sp"></span><span class="badge green">规则</span></div>
+  <div class="speed">
+    <div><b>↓ 86.4 Mbps</b><span>下载</span></div>
+    <div><b>↑ 24.1 Mbps</b><span>上传</span></div>
+    <div><b>38 ms</b><span>延迟</span></div>
+  </div>
+  <hr>
+  <div class="seg"><div class="on">规则</div><div>全局</div><div>直连</div></div>
+</div>
+
+<div class="card">
+  <h2>专用模式</h2>
+  <div class="row">Claude <span class="badge green">日本 · 支持</span><span class="sp"></span><span class="switch"></span></div>
+  <hr>
+  <div class="row">Antigravity <span class="badge green">日本 · 支持</span><span class="sp"></span><span class="switch"></span></div>
+</div>
+
+<div class="card">
+  <div class="row"><h2 style="margin:0">出口 IP</h2><span class="sp"></span><span class="btn">检测</span></div>
+  <div class="row"><span class="sub">IP</span><span class="sp"></span>203.0.113.10</div>
+  <div class="row"><span class="sub">地区</span><span class="sp"></span>日本 · 东京</div>
+  <div class="row"><span class="sub">Claude 评分</span><span class="sp"></span>100</div>
+  <div class="unknown">未知：DNS 泄漏、WebRTC 泄漏、IPv6 泄漏</div>
+</div>
+
+<div class="card">
+  <h2>出口分组</h2>
+  <div class="row">Claude<span class="sp"></span><span class="sub">日本 01</span></div>
+  <div class="row">Antigravity<span class="sp"></span><span class="sub">日本 01</span></div>
+  <div class="row">ChatGPT<span class="sp"></span><span class="sub">新加坡 02</span></div>
+  <div class="row">GitHub<span class="sp"></span><span class="sub">日本 01</span></div>
+  <div class="row">日常<span class="sp"></span><span class="sub">香港 03</span></div>
+  <div class="row">视频<span class="sp"></span><span class="sub">新加坡 02</span></div>
+  <div class="row">国内直连<span class="sp"></span><span class="sub">DIRECT</span></div>
+</div>
+
+<div class="card">
+  <div class="row"><h2 style="margin:0">真连接测试</h2><span class="sp"></span><span class="btn">测试</span></div>
+  <div class="seg"><div class="on">Claude</div><div>Antigravity</div><div>ChatGPT</div><div>GitHub</div></div>
+  <div class="row">日本 01<span class="sp"></span><span class="sub">200 · 412 ms</span><span class="badge green">正常</span></div>
+  <div class="row">新加坡 02<span class="sp"></span><span class="sub">200 · 688 ms</span><span class="badge green">正常</span></div>
+  <div class="row">香港 03<span class="sp"></span><span class="sub">403 · 301 ms</span><span class="badge red">地区不支持</span></div>
+</div>
+
+<div class="card">
+  <div class="row"><h2 style="margin:0">Claude 注册预检</h2><span class="sp"></span><span class="badge orange">未通过</span></div>
+  <div class="row">出口地区<span class="sp"></span><span class="sub">日本 · 东京</span><span class="badge green">通过</span></div>
+  <div class="row">住宅 / 机房<span class="sp"></span><span class="sub">unknown</span><span class="badge grey">未知</span></div>
+  <div class="row">代理 / VPN 风险<span class="sp"></span><span class="sub">数据源无此信号</span><span class="badge grey">未知</span></div>
+  <div class="row">DNS 出口一致<span class="sp"></span><span class="sub">探针未接</span><span class="badge orange">未接入</span></div>
+  <div class="row">IPv6 泄漏<span class="sp"></span><span class="sub">探针未接</span><span class="badge orange">未接入</span></div>
+  <div class="row">WebRTC 泄漏<span class="sp"></span><span class="sub">探针未接</span><span class="badge orange">未接入</span></div>
+  <div class="row">时区 / 语言一致<span class="sp"></span><span class="sub">探针未接</span><span class="badge orange">未接入</span></div>
+  <div class="row">综合评分<span class="sp"></span><span class="sub">100 分</span><span class="badge green">通过</span></div>
+</div>
+</body></html>

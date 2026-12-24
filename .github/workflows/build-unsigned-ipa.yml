@@ -1,0 +1,70 @@
+name: Build unsigned IPA
+
+# GitHub 临时 Mac 环境（xcode-27 runner，自带 Xcode 27）编译未签名 IPA，
+# 下载 artifact 后用自己的证书签名安装。证书不要放进仓库。
+on:
+  workflow_dispatch:
+    inputs:
+      bundle_base:
+        description: "Bundle ID 前缀（须与证书描述文件匹配）"
+        required: true
+        default: "app.lavender239.ursa2926"
+      team_id:
+        description: "Apple Developer Team ID（买的证书所属团队）"
+        required: true
+        default: "3RHZ9H7NAD"
+      app_group:
+        description: "App Group（须在描述文件 entitlements 内）"
+        required: true
+        default: "group.e6c33cc5a05bb4e8.1"
+
+jobs:
+  build:
+    runs-on: xcode-27
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Show Xcode version
+        run: xcodebuild -version && sw_vers
+
+      - name: Install tools
+        run: |
+          brew install xcodegen go
+          python3 -m pip install --break-system-packages PyYAML || python3 -m pip install PyYAML
+
+      - name: Bootstrap kernel SDK
+        run: python3 scripts/bootstrap.py
+
+      - name: Configure project
+        run: |
+          # 描述文件的 App Group 是固定名单，工程默认 group.<bundle> 不在名单内，
+          # 编译前把 CLASH_APP_GROUP 改成描述文件里已有的组，签名后容器才对得上。
+          sed -i '' "s|CLASH_APP_GROUP: group.\$(CLASH_BUNDLE_BASE)|CLASH_APP_GROUP: ${{ inputs.app_group }}|" apple/ClashClient/project.yml
+          grep -n "CLASH_APP_GROUP" apple/ClashClient/project.yml | head -1
+          python3 scripts/configure.py --bundle-base "${{ inputs.bundle_base }}" --team "${{ inputs.team_id }}"
+
+      - name: Build unsigned (device)
+        run: |
+          xcodebuild -project apple/ClashClient/ClashClient.xcodeproj \
+            -scheme ClashiOS -configuration Release \
+            -destination 'generic/platform=iOS' \
+            -derivedDataPath build/DerivedData \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO \
+            build
+
+      - name: Package IPA
+        run: |
+          APP=$(find build/DerivedData/Build/Products -maxdepth 2 -name "*.app" -path "*Release-iphoneos*" | head -1)
+          echo "APP=$APP"
+          test -n "$APP"
+          mkdir -p build/Payload
+          cp -R "$APP" build/Payload/
+          cd build && zip -qry EasyClash-unsigned.ipa Payload
+          ls -lh EasyClash-unsigned.ipa
+
+      - name: Upload IPA
+        uses: actions/upload-artifact@v4
+        with:
+          name: EasyClash-unsigned-ipa
+          path: build/EasyClash-unsigned.ipa

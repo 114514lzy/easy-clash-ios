@@ -1,0 +1,13 @@
+{
+  "schemaVersion": 1,
+  "kernel": {
+    "repository": "https://github.com/ProjectClash/Clash.git",
+    "revision": "95105b805082717d14361b788312619a35249d20"
+  },
+  "adapter": {
+    "repository": "https://github.com/ProjectClash/Clash-Adapter.git",
+    "revision": "9ba5c2724b68c753d57496c1036f4dfb1587e482"
+  },
+  "gomobile": "github.com/sagernet/gomobile/cmd/gomobile@v0.1.13",
+  "gobind": "github.com/sagernet/gomobile/cmd/gobind@v0.1.13"
+}
