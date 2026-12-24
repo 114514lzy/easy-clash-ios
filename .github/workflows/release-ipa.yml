@@ -32,8 +32,8 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release create "ipa-${{ inputs.run_id }}" EasyClash-unsigned-stripped.ipa \
+          gh release create "ipa-${{ inputs.run_id }}" EasyClash-unsigned-stripped.ipa EasyClash-unsigned.ipa \
             --repo "$GITHUB_REPOSITORY" \
             --title "Easy Clash unsigned IPA" \
             --notes "Unsigned IPA. Sign with your own certificate before installing." \
-            || gh release upload "ipa-${{ inputs.run_id }}" EasyClash-unsigned-stripped.ipa --repo "$GITHUB_REPOSITORY" --clobber
+            || gh release upload "ipa-${{ inputs.run_id }}" EasyClash-unsigned-stripped.ipa EasyClash-unsigned.ipa --repo "$GITHUB_REPOSITORY" --clobber
